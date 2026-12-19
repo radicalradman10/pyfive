@@ -1,7 +1,7 @@
 // Phone/tablet mode: answers the page's /run requests with the in-app Python worker instead of a server.
 const LIMIT = 20000;   // ms per answer; phones are slower than the Mac's 5 seconds per run
 let worker = null;
-const fresh = () => (worker = new Worker("worker.js?204b4f127a"));
+const fresh = () => (worker = new Worker("worker.js?04ae14dec1"));
 fresh();
 
 window.pyfiveRun = body => new Promise(resolve => {
