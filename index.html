@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyFive</title>
+<style>
+  :root {
+    --paper: #EEF2F6; --sheet: #FFFFFF; --ink: #14213D; --blue: #2F6DA8;
+    --marker: #FFD43B; --pass: #1E7F4F; --fail: #B3261E; --rule: #C9D3DF;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 16px/1.55 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1.5px solid var(--ink); background: var(--sheet);
+           border-radius: 6px; padding: .4rem .9rem; font-weight: 600; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--ink); color: var(--sheet); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem;
+           padding: .8rem 1.5rem; border-bottom: 2px solid var(--ink); }
+  h1 { font-size: 1.25rem; margin: 0 auto 0 0; letter-spacing: -.01em; }
+  h1 span { background: var(--marker); padding: 0 .3em; }
+  h1 .ver { font: 600 .75rem var(--mono); opacity: .6; vertical-align: middle; }
+  progress { width: 7rem; height: .6rem; accent-color: var(--blue); vertical-align: middle; }
+
+  .layout { display: grid; grid-template-columns: 16rem minmax(0, 46rem); gap: 2rem; padding: 1.5rem; }
+  nav button { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: left;
+               border: 0; border-radius: 0; border-left: 4px solid transparent; background: none;
+               padding: .35rem .6rem; font-weight: 500; }
+  nav button.here { border-left-color: var(--ink); background: var(--sheet); font-weight: 700; }
+  nav button.cleared .count { color: var(--pass); font-weight: 700; }
+  nav .count { font-variant-numeric: tabular-nums; }
+
+  h2 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 .8rem; letter-spacing: -.02em; }
+  /* The one loud thing: the row of steps, marked off with highlighter as you go. */
+  #steps { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: 1.5rem; }
+  #steps button { min-width: 2.2rem; padding: .2rem .5rem; border-color: var(--rule); font: 600 .9rem var(--mono); }
+  #steps button.done { background: var(--marker); border-color: var(--marker); }
+  #steps button.again { border-color: var(--fail); border-style: dashed; }
+  #steps button.here { border-color: var(--ink); border-width: 2.5px; }
+
+  #steps button:disabled { opacity: .35; }
+  #parts { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; margin-bottom: 1.2rem;
+           padding-bottom: .6rem; border-bottom: 1.5px solid var(--rule); }
+  #parts button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: .1rem 0; font-weight: 500; }
+  #parts button.here { border-bottom-color: var(--ink); font-weight: 700; }
+  #parts button.full b { background: var(--marker); }
+  #parts b { font: 600 .85rem var(--mono); padding: 0 .25em; }
+  #score { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .how { background: var(--sheet); border-left: 4px solid var(--marker); padding: .4rem 1.1rem; margin-top: 1rem; }
+  .how h3 { font-size: 1rem; margin: .5rem 0 0; }
+
+  #teach { background: var(--sheet); border-left: 4px solid var(--blue); padding: .4rem 1.1rem; margin-bottom: 1.2rem; }
+  p { margin: .7rem 0; white-space: pre-line; }
+  code, pre, textarea { font-family: var(--mono); font-size: .9rem; }
+  code { background: rgba(47, 109, 168, .13); padding: .05em .3em; border-radius: 3px; }
+  pre { margin: .7rem 0; padding: .7rem .9rem; overflow-x: auto; background: var(--ink); color: #E8EEF5; border-radius: 6px; }
+  #prompt { font-size: 1.05rem; font-weight: 500; }
+  textarea { display: block; width: 100%; padding: .7rem .9rem; border: 1.5px solid var(--ink); border-radius: 6px;
+             background: var(--sheet); line-height: 1.5; resize: vertical; tab-size: 4; white-space: pre; overflow-x: auto; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .8rem 0; }
+  .actions small { margin-left: auto; opacity: .7; }
+  #result { min-height: 3rem; }
+  #result .pass { color: var(--pass); font-weight: 700; }
+  #result .fail { color: var(--fail); font-weight: 700; }
+  #result .label { margin: .7rem 0 -.4rem; font-size: .9rem; font-weight: 600; }
+
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; gap: 1rem; padding: 1rem; } }
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PyFive">
+<meta name="theme-color" content="#EEF2F6">
+<script src="web.js?204b4f127a"></script>
+</head>
+<body>
+<header>
+  <h1><span>Py</span>Five <small class="ver">V1</small></h1>
+  <span id="doneCount"></span>
+  <span>Level <b id="level"></b> <progress id="xpbar" max="1000" aria-label="Progress to next level"></progress> <span id="xp"></span> points</span>
+  <span id="streak"></span>
+  <button id="reviewBtn"></button>
+  <button id="quitBtn">Quit</button>
+</header>
+<div class="layout">
+  <nav id="units" aria-label="Units"></nav>
+  <main>
+    <h2 id="unitTitle"></h2>
+    <div id="steps"></div>
+    <div id="parts"></div>
+    <section id="teach"></section>
+    <div id="prompt"></div>
+    <pre id="shown"></pre>
+    <label for="ed" id="edLabel"></label>
+    <textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+    <div class="actions">
+      <button id="runBtn">Run</button>
+      <button id="submitBtn" class="primary"></button>
+      <button id="hintBtn">Hint (-10 points)</button>
+      <button id="solutionBtn">Show solution</button>
+      <button id="nextBtn" class="primary"></button>
+      <small>Ctrl/⌘ + Enter submits. Esc then Tab leaves the editor.</small>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'python-sprint';   // the old name, kept so saved progress carries over
+// shortcut: progress lives in this browser's localStorage, so clearing site data or switching browser
+// starts over; move it to a file written by app.py if that happens.
+const S = Object.assign({streak: 0, lastDay: '', at: '', pts: {}, att: {}, code: {}}, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const ALL = [], unitOf = {};
+let UNITS, cur, part, queue = [], escaped = false;
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const pre = (label, text) => `<div class="label">${label}</div><pre>${esc(text) || '(nothing)'}</pre>`;
+// Blocks indented 4 spaces become code blocks; `backticks` become inline code.
+const fmt = t => esc(t).split(/\n\n+/).map(b => /^ {4}/.test(b)
+    ? `<pre>${b.replace(/^ {4}/gm, '')}</pre>`
+    : `<p>${b.replace(/`([^`]+)`/g, '<code>$1</code>')}</p>`).join('').replace(/<\/pre><pre>/g, '\n\n');
+
+// Points: each part keeps the best score it has earned. A challenge is passed 50 short of full marks
+// (250 of 300, or 550 of 600 for a boss), and passing it opens the next one.
+const got = p => S.pts[p.id] || 0;
+const total = c => c.parts.reduce((n, p) => n + p.points, 0);
+const score = c => c.parts.reduce((n, p) => n + got(p), 0);
+const mark = c => total(c) - 50;
+const passed = c => score(c) >= mark(c);
+const open = c => c === ALL[0] || passed(ALL[ALL.indexOf(c) - 1]);
+const weak = c => c.parts.find(p => got(p) < p.points);
+// Attempts are saved per part, so reopening a part cannot wipe a wrong try, a hint or a shown answer.
+const att = p => S.att[p.id] || (S.att[p.id] = {tries: 0, hinted: false, shown: false});
+const live = p => !got(p) && !att(p).shown;   // can still earn points
+const ahead = () => cur.parts.find((p, i) => i > cur.parts.indexOf(part) && live(p)) || cur.parts.find(live);
+function restart(parts) {   // a fresh round: points, attempts and typed code go
+  parts.forEach(p => { delete S.pts[p.id]; delete S.att[p.id]; delete S.code[p.id]; });
+  save();
+}
+const frontier = () => ALL.find(c => !passed(c)) || ALL[ALL.length - 1];
+const review = () => ALL.filter(c => passed(c) && weak(c));   // passed, but points were dropped
+const cleared = u => passed(u.challenges[u.challenges.length - 1]);
+const day = offset => new Date(Date.now() - offset * 864e5).toLocaleDateString('en-CA');
+
+function chrome() {
+  const unit = unitOf[cur.id], xp = ALL.reduce((n, c) => n + score(c), 0), again = review();
+  $('doneCount').textContent = `${ALL.filter(passed).length} of ${ALL.length} passed`;
+  $('level').textContent = Math.floor(xp / 1000) + 1;
+  $('xpbar').value = xp % 1000;
+  $('xp').textContent = xp;
+  $('streak').textContent = S.streak ? `${S.streak}-day streak` : '';
+  $('reviewBtn').textContent = `Review mistakes (${again.length})`;
+  $('reviewBtn').disabled = !again.length;
+  $('units').innerHTML = UNITS.map((u, i) => {
+    const n = u.challenges.filter(passed).length;
+    return `<button data-go="${(u.challenges.find(c => !passed(c)) || u.challenges[0]).id}"
+      class="${u === unit ? 'here' : ''} ${cleared(u) ? 'cleared' : ''}"${u === unit ? ' aria-current="true"' : ''}
+      ${open(u.challenges[0]) ? '' : 'disabled title="Pass the boss of the unit before to open this"'}>
+      <span>${i + 1}. ${esc(u.title)}</span>
+      <span class="count">${cleared(u) ? 'cleared' : n + '/' + u.challenges.length}</span></button>`;
+  }).join('');
+  $('unitTitle').textContent = queue.length ? `Review: ${unit.title}` : unit.title;
+  $('steps').innerHTML = unit.challenges.map((c, i) =>
+    `<button data-go="${c.id}" class="${passed(c) ? 'done' : ''} ${again.includes(c) ? 'again' : ''} ${c === cur ? 'here' : ''}"
+      aria-label="${c.boss ? 'Boss' : 'Challenge ' + (i + 1)}${passed(c) ? ', passed' : open(c) ? '' : ', locked'}"
+      ${c === cur ? 'aria-current="step"' : ''} ${open(c) ? '' : 'disabled'}>${c.boss ? 'Boss' : i + 1}</button>`).join('');
+  $('parts').innerHTML = cur.parts.map((p, i) =>
+    `<button data-part="${i}" class="${p === part ? 'here' : ''} ${got(p) === p.points ? 'full' : ''}"
+      ${p === part ? 'aria-current="true"' : ''}>${p.points > 100 ? 'Hard question' : (cur.boss ? 'Question ' : 'Part ') + (i + 1)}
+      <b>${got(p)}/${p.points}</b></button>`).join('') +
+    `<span id="score">${score(cur)} of ${total(cur)} points, ${mark(cur)} to pass</span>`;
+}
+
+function show(id) {
+  cur = ALL.find(c => c.id === id);
+  if (!open(cur)) cur = frontier();
+  if (queue.includes(cur.id)) {   // review: redo the parts below full marks; the best score so far is kept
+    cur.parts.filter(p => got(p) < p.points).forEach(p => delete S.att[p.id]);
+    save();
+    return showPart(cur.parts.indexOf(weak(cur)));
+  }
+  S.at = cur.id; save();
+  showPart(cur.parts.indexOf(cur.parts.find(live) || cur.parts[0]));
+}
+
+function showPart(i) {
+  part = cur.parts[i];
+  const code = part.kind === 'code';
+  $('teach').hidden = !cur.teach;
+  $('teach').innerHTML = fmt(cur.teach);
+  $('prompt').innerHTML = fmt(part.prompt);
+  $('shown').hidden = code;
+  $('shown').textContent = part.code || '';
+  $('edLabel').textContent = code ? '' : 'Your answer';
+  $('ed').rows = code ? Math.max(8, (part.solution.match(/\n/g) || []).length + 3) : 3;
+  $('ed').value = code ? (S.code[part.id] != null ? S.code[part.id] : part.starter) : '';
+  $('ed').disabled = false;
+  $('runBtn').hidden = $('solutionBtn').hidden = !code;
+  $('hintBtn').hidden = !part.hint;
+  $('hintBtn').disabled = att(part).hinted;
+  $('submitBtn').textContent = code ? 'Submit' : 'Check answer';
+  $('submitBtn').disabled = false;
+  $('nextBtn').hidden = true;
+  $('result').innerHTML = got(part) || live(part) ? ''
+    : '<p>This part scores 0 this round because its answer was shown. Practise it anyway, or restart the challenge.</p>';
+  chrome();
+  $('ed').focus();
+  scrollTo(0, 0);
+}
+
+async function post(body) {
+  try {
+    if (window.pyfiveRun) return await pyfiveRun({id: part.id, ...body});   // phone/tablet: Python inside the app
+    const r = await fetch('/run', {method: 'POST', body: JSON.stringify({id: part.id, ...body})});
+    if (!r.ok) throw r.status;
+    return await r.json();
+  } catch (e) {
+    $('result').innerHTML = '<p class="fail">PyFive is not running. Open the PyFive app again, then retry.</p>';
+  }
+}
+
+// Full points first try, half on the second, a quarter after that; nothing once the solution is on screen.
+function award() {
+  const a = att(part);
+  const now = a.shown ? 0 : Math.max(0, part.points * [1, .5, .25][Math.min(a.tries, 2)] - (a.hinted ? 10 : 0));
+  S.pts[part.id] = Math.max(now, got(part));
+  if (S.lastDay !== day(0)) { S.streak = S.lastDay === day(1) ? S.streak + 1 : 1; S.lastDay = day(0); }
+  save();
+  return now;
+}
+
+const how = () => { const t = part.explain; return t ? `<div class="how"><h3>How it works</h3>${fmt(t)}</div>` : ''; };
+
+function finish(html) {
+  let tally = '';
+  const more = !passed(cur) && !!ahead();
+  if (!more) {
+    tally = `<p class="${passed(cur) ? 'pass' : 'fail'}">${score(cur)} of ${total(cur)} points. ` + (passed(cur)
+      ? (cur.boss ? 'Boss beaten: the next unit is open.' : 'Passed.')
+      : `You need ${mark(cur)} to move on. Restart the challenge to try again from the first part.`) + '</p>';
+  }
+  $('nextBtn').textContent = more ? (cur.boss ? 'Next question' : 'Next part')
+    : !passed(cur) ? 'Restart challenge' : cur.boss ? 'Next unit' : 'Next challenge';
+  $('result').innerHTML = html + tally + how();
+  $('nextBtn').hidden = false;
+  chrome();
+  $('nextBtn').focus();
+}
+
+async function submit() {
+  if ($('submitBtn').disabled) return;
+  if (part.kind === 'code') { S.code[part.id] = $('ed').value; save(); }
+  $('result').innerHTML = '<p>Running…</p>';
+  const r = await post(part.kind === 'code' ? {code: $('ed').value, submit: true} : {answer: $('ed').value});
+  if (!r) return;
+  if (r.passed) {
+    $('submitBtn').disabled = true;   // one award per visit
+    return finish(`<p class="pass">Correct. ${award()} of ${part.points} points.</p>`);
+  }
+  const a = att(part);
+  a.tries++;
+  if (part.kind === 'predict') {   // one shot: the real answer is now on screen, so this round scores nothing
+    $('submitBtn').disabled = $('ed').disabled = true;
+    a.shown = true; save();
+    return finish('<p class="fail">Not this time. 0 points for this attempt.</p>' + pre('It prints', r.expected));
+  }
+  save();
+  $('result').innerHTML = `<p class="fail">Not yet. The next correct answer scores ${a.tries > 1 ? 'a quarter' : 'half'}.</p>` +
+    (r.test ? pre('This test ran after your code', r.test) : '') + (r.stdin ? pre('Input typed in', r.stdin) : '') +
+    pre('Your output', r.output) + pre('Expected output', r.expected);
+}
+
+async function runCode() {
+  S.code[part.id] = $('ed').value; save();
+  $('result').innerHTML = '<p>Running…</p>';
+  const r = await post({code: $('ed').value});
+  if (r) $('result').innerHTML = (r.stdin ? pre('Input typed in', r.stdin) : '') + pre('Output', r.output);
+}
+
+function next() {
+  if (!passed(cur)) {
+    const p = ahead();
+    if (!p) restart(cur.parts);
+    return showPart(p ? cur.parts.indexOf(p) : 0);
+  }
+  const wasReview = queue.length;
+  queue = queue.filter(id => id !== cur.id);
+  show(queue[0] || (wasReview ? frontier() : ALL[ALL.indexOf(cur) + 1] || cur).id);
+}
+
+$('submitBtn').onclick = submit;
+$('runBtn').onclick = runCode;
+$('nextBtn').onclick = next;
+$('hintBtn').onclick = () => {
+  $('hintBtn').disabled = att(part).hinted = true;
+  save();
+  $('result').innerHTML = fmt('Hint: ' + part.hint);
+};
+$('solutionBtn').onclick = () => {
+  att(part).shown = true;
+  save();
+  $('result').innerHTML = '<p>This part now scores 0 this round. Read it, then type it out yourself.</p>' +
+    pre('One solution', part.solution) + how();
+};
+$('quitBtn').onclick = async () => {
+  await fetch('/quit', {method: 'POST'}).catch(() => {});
+  document.querySelector('.layout').innerHTML = '<p>PyFive has stopped. Your progress is saved. Open the app again to carry on.</p>';
+};
+$('reviewBtn').onclick = () => { queue = review().map(c => c.id); show(queue[0]); };
+document.body.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'), p = e.target.closest('[data-part]');
+  if (b) { queue = []; show(b.dataset.go); }
+  if (p) showPart(+p.dataset.part);
+});
+$('ed').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return submit();
+  if (e.key === 'Escape') return escaped = true;   // lets keyboard users Tab out of the editor
+  const indenting = part.kind === 'code' && (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && !escaped));
+  escaped = false;
+  if (!indenting) return;
+  e.preventDefault();
+  const line = $('ed').value.slice(0, $('ed').selectionStart).split('\n').pop();
+  const indent = line.match(/^ */)[0] + (line.trimEnd().endsWith(':') ? '    ' : '');
+  document.execCommand('insertText', false, e.key === 'Tab' ? '    ' : '\n' + indent);
+});
+
+$('quitBtn').hidden = !!window.pyfiveRun;   // nothing to stop when Python lives in the app
+fetch(window.pyfiveRun ? 'units.json' : '/units').then(r => r.json()).then(units => {
+  UNITS = units;
+  UNITS.forEach(u => u.challenges.forEach(c => { ALL.push(c); unitOf[c.id] = u; }));
+  queue = review().slice(0, 5).map(c => c.id);   // a short review of dropped points opens each session
+  show(queue[0] || (unitOf[S.at] ? S.at : ALL[0].id));
+});
+</script>
+</body>
+</html>

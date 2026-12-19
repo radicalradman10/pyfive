@@ -1,0 +1,11 @@
+{
+  "name": "PyFive",
+  "short_name": "PyFive",
+  "description": "Learn Python by writing it: 53 units, every answer run and checked on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEF2F6",
+  "theme_color": "#EEF2F6",
+  "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]
+}
