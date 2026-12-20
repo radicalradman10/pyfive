@@ -104,7 +104,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?6512e4022d"></script>
+<script src="web.js?1efe9462cf"></script>
 </head>
 <body>
 <header>
@@ -141,10 +141,13 @@
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'python-sprint';   // the old name, kept so saved progress carries over
-// shortcut: progress lives in this browser's localStorage, so clearing site data or switching browser
-// starts over; move it to a file written by app.py if that happens.
+// Progress lives in localStorage; on the Mac also in a file app.py writes, which wins at start-up,
+// so rebuilding the app or losing the web view's data keeps it. Phones keep localStorage only.
 const S = Object.assign({streak: 0, lastDay: '', at: '', pts: {}, att: {}, code: {}}, JSON.parse(localStorage.getItem(KEY) || '{}'));
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => {
+  localStorage.setItem(KEY, JSON.stringify(S));
+  if (!window.pyfiveRun) fetch('/progress', {method: 'POST', body: JSON.stringify(S)}).catch(() => {});
+};
 const ALL = [], unitOf = {};
 let UNITS, cur, part, queue = [], escaped = false;
 
@@ -302,9 +305,9 @@ async function submit() {
   save();
   const left = `<p class="fail">Not yet: -10 points. A correct answer now scores ${worth(a)}.</p>`;
   if (part.kind === 'predict') return $('result').innerHTML = left + '<p>Read the code again line by line and try once more.</p>';
-  $('result').innerHTML = left +
+  $('result').innerHTML = left + (r.note ? fmt(r.note) : '') +
     (r.test ? pre('This test ran after your code', r.test) : '') + (r.stdin ? pre('Input typed in', r.stdin) : '') +
-    pre('Your output', r.output) + pre('Expected output', r.expected);
+    (r.output !== undefined ? pre('Your output', r.output) + pre('Expected output', r.expected) : '');
 }
 
 async function runCode() {
@@ -401,7 +404,10 @@ $('ed').addEventListener('keydown', e => {
 });
 
 $('quitBtn').hidden = !!window.pyfiveRun;   // nothing to stop when Python lives in the app
-fetch(window.pyfiveRun ? 'units.json' : '/units').then(r => r.json()).then(units => {
+(window.pyfiveRun ? Promise.resolve() : fetch('/progress').then(r => r.json()).then(file => {
+  if (Object.keys(file).length) Object.assign(S, file);   // the file is the Mac's real copy
+  save();                                                  // first run: copy browser progress into the file
+}).catch(() => {})).then(() => fetch(window.pyfiveRun ? 'units.json' : '/units')).then(r => r.json()).then(units => {
   UNITS = units;
   UNITS.forEach(u => u.challenges.forEach(c => { ALL.push(c); unitOf[c.id] = u; }));
   queue = review().slice(0, 5).map(c => c.id);   // a short review of dropped points opens each session
