@@ -63,6 +63,13 @@
   #prompt { font-size: 1.05rem; font-weight: 500; }
   textarea { display: block; width: 100%; padding: .7rem .9rem; border: 1.5px solid var(--ink); border-radius: 6px;
              background: var(--sheet); line-height: 1.5; resize: vertical; tab-size: 4; white-space: pre; overflow-x: auto; }
+  /* The red squiggle: a copy of the code in invisible ink behind a see-through editor, with the bad part underlined. */
+  .edwrap { position: relative; background: var(--sheet); border-radius: 6px; }
+  .edwrap textarea { position: relative; background: transparent; }
+  #mark { position: absolute; inset: 0; margin: 0; padding: .7rem .9rem; border: 1.5px solid transparent; background: none;
+          color: transparent; line-height: 1.5; tab-size: 4; white-space: pre; overflow: hidden; pointer-events: none; border-radius: 6px; }
+  #mark u { text-decoration: underline wavy var(--fail); text-decoration-skip-ink: none; text-underline-offset: 3px; }
+  #lint { color: var(--fail); font-size: .9rem; margin: .3rem 0 0; min-height: 1.2em; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .8rem 0; }
   .actions small { margin-left: auto; opacity: .7; }
   #result { min-height: 3rem; }
@@ -78,7 +85,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?04ae14dec1"></script>
+<script src="web.js?96f31bf31c"></script>
 </head>
 <body>
 <header>
@@ -99,7 +106,8 @@
     <div id="prompt"></div>
     <pre id="shown"></pre>
     <label for="ed" id="edLabel"></label>
-    <textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+    <div class="edwrap"><pre id="mark" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="lint"></textarea></div>
+    <p id="lint" aria-live="polite"></p>
     <div class="actions">
       <button id="runBtn">Run</button>
       <button id="submitBtn" class="primary"></button>
@@ -203,7 +211,9 @@ function showPart(i) {
   $('ed').rows = code ? Math.max(8, (part.solution.match(/\n/g) || []).length + 3) : 3;
   $('ed').value = code ? (S.code[part.id] != null ? S.code[part.id] : part.starter) : '';
   $('ed').disabled = false;
-  $('runBtn').hidden = $('solutionBtn').hidden = !code;
+  clearLint();
+  $('runBtn').hidden = !code;
+  $('solutionBtn').textContent = code ? 'Show solution' : 'Show answer';
   $('hintBtn').hidden = !part.hint;
   $('hintBtn').disabled = att(part).hinted;
   $('submitBtn').textContent = code ? 'Submit' : 'Check answer';
@@ -227,10 +237,11 @@ async function post(body) {
   }
 }
 
-// Full points first try, half on the second, a quarter after that; nothing once the solution is on screen.
+// Each wrong try and the hint cost 10 points; nothing once the answer is on screen.
+const worth = a => a.shown ? 0 : Math.max(0, part.points - 10 * a.tries - (a.hinted ? 10 : 0));
 function award() {
   const a = att(part);
-  const now = a.shown ? 0 : Math.max(0, part.points * [1, .5, .25][Math.min(a.tries, 2)] - (a.hinted ? 10 : 0));
+  const now = worth(a);
   S.pts[part.id] = Math.max(now, got(part));
   if (S.lastDay !== day(0)) { S.streak = S.lastDay === day(1) ? S.streak + 1 : 1; S.lastDay = day(0); }
   save();
@@ -267,13 +278,10 @@ async function submit() {
   }
   const a = att(part);
   a.tries++;
-  if (part.kind === 'predict') {   // one shot: the real answer is now on screen, so this round scores nothing
-    $('submitBtn').disabled = $('ed').disabled = true;
-    a.shown = true; save();
-    return finish('<p class="fail">Not this time. 0 points for this attempt.</p>' + pre('It prints', r.expected));
-  }
   save();
-  $('result').innerHTML = `<p class="fail">Not yet. The next correct answer scores ${a.tries > 1 ? 'a quarter' : 'half'}.</p>` +
+  const left = `<p class="fail">Not yet: -10 points. A correct answer now scores ${worth(a)}.</p>`;
+  if (part.kind === 'predict') return $('result').innerHTML = left + '<p>Read the code again line by line and try once more.</p>';
+  $('result').innerHTML = left +
     (r.test ? pre('This test ran after your code', r.test) : '') + (r.stdin ? pre('Input typed in', r.stdin) : '') +
     pre('Your output', r.output) + pre('Expected output', r.expected);
 }
@@ -296,6 +304,38 @@ function next() {
   show(queue[0] || (wasReview ? frontier() : ALL[ALL.indexOf(cur) + 1] || cur).id);
 }
 
+// Red squiggle under invalid Python, checked (never run) 0.4 s after typing stops, like an editor's linter.
+let lintTimer;
+function clearLint() { clearTimeout(lintTimer); $('mark').innerHTML = $('lint').textContent = ''; }
+async function lint() {
+  const code = $('ed').value, id = part.id;
+  let r;
+  try {
+    r = window.pyfiveRun ? await pyfiveRun({id, code, check: true})
+      : await (await fetch('/run', {method: 'POST', body: JSON.stringify({id, code, check: true})})).json();
+  } catch (e) { return; }
+  if (!r || part.id !== id || $('ed').value !== code) return;   // typed on since: a newer check is coming
+  const e = r.error;
+  if (!e) return clearLint();
+  const lines = code.split('\n'), i = Math.min(e.line, lines.length) - 1, line = lines[i] || '';
+  let a = Math.max(0, e.col - 1), b = e.end_line === e.line && e.end_col > e.col ? e.end_col - 1
+    : (w => w < 0 ? line.length : a + w)(line.slice(a).search(/\s/));   // no end given (Python 3.9): to the end of the word
+  if (a >= line.length) { a = Math.max(0, line.search(/\S/)); b = line.length; }   // error at the line's end: mark the line
+  const bad = line.slice(a, b) || ' ';
+  lines[i] = esc(line.slice(0, a)) + '<u>' + esc(bad) + '</u>' + esc(line.slice(b));
+  $('mark').innerHTML = lines.map((l, j) => j === i ? l : esc(l)).join('\n') + '\n';
+  $('lint').textContent = `Line ${e.line}: ${e.msg}`;
+  syncMark();
+}
+const syncMark = () => { $('mark').scrollTop = $('ed').scrollTop; $('mark').scrollLeft = $('ed').scrollLeft; };
+$('ed').addEventListener('input', () => {
+  if (part.kind !== 'code') return;
+  $('mark').innerHTML = '';   // the old squiggle no longer lines up with the text
+  clearTimeout(lintTimer);
+  lintTimer = setTimeout(lint, 400);
+});
+$('ed').addEventListener('scroll', syncMark);
+
 $('submitBtn').onclick = submit;
 $('runBtn').onclick = runCode;
 $('nextBtn').onclick = next;
@@ -304,7 +344,14 @@ $('hintBtn').onclick = () => {
   save();
   $('result').innerHTML = fmt('Hint: ' + part.hint);
 };
-$('solutionBtn').onclick = () => {
+$('solutionBtn').onclick = async () => {
+  if (part.kind === 'predict') {   // the page never holds the answer, so ask the grader for it
+    const r = await post({answer: ''});
+    if (!r) return;
+    att(part).shown = true; save();
+    $('submitBtn').disabled = $('ed').disabled = true;
+    return finish('<p>This part now scores 0 this round.</p>' + pre('It prints', r.expected));
+  }
   att(part).shown = true;
   save();
   $('result').innerHTML = '<p>This part now scores 0 this round. Read it, then type it out yourself.</p>' +

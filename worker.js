@@ -15,6 +15,7 @@ onmessage = async e => {
   try {
     const py = await ready;
     const req = e.data;
+    if (req.check) { py.globals.set("REQ", JSON.stringify(req)); return postMessage({ok: JSON.parse(py.runPython("engine.answer(REQ)"))}); }
     // Fetch only the libraries this question imports (NumPy, pandas, matplotlib...) the first time they are needed.
     const part = JSON.parse(py.runPython(`import app, json; json.dumps(app.BY_ID[${JSON.stringify(req.id)}])`));
     // Each piece separately: one that does not parse (a learner's half-typed code) must not hide the others' imports.
