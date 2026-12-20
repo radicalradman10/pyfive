@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PyFive</title>
 <style>
   :root {
@@ -77,7 +77,26 @@
   #result .fail { color: var(--fail); font-weight: 700; }
   #result .label { margin: .7rem 0 -.4rem; font-size: .9rem; font-weight: 600; }
 
-  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; gap: 1rem; padding: 1rem; } }
+  /* Keep clear of the Dynamic Island, rounded corners and home bar on notched iPhones. */
+  header { padding-top: max(.8rem, env(safe-area-inset-top)); padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right)); }
+  .layout { padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right)); padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; gap: 1rem; padding: 1rem; }
+    /* Phones: the unit list is a short scroll box, so the lesson starts on the first screen. */
+    nav { max-height: 9.5rem; overflow-y: auto; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 6px; }
+    nav button { padding: .55rem .7rem; }
+    header { gap: .4rem 1rem; }
+    header { padding-top: max(.6rem, env(safe-area-inset-top)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+    .layout { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    h2 { font-size: 1.45rem; }
+    pre { font-size: .82rem; }
+    /* Under 16px iOS zooms the page when the editor is tapped. */
+    textarea, #mark { font-size: 16px; }
+    #steps button { min-height: 2.6rem; min-width: 2.6rem; }
+    #parts button { min-height: 2.4rem; }
+    .actions button { min-height: 2.75rem; flex: 1 1 auto; }
+  }
+  @media (hover: none) { .actions small { display: none; } }   /* keyboard tips mean nothing on a touch screen */
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
@@ -85,7 +104,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?acf1dbd168"></script>
+<script src="web.js?6512e4022d"></script>
 </head>
 <body>
 <header>
@@ -175,6 +194,8 @@ function chrome() {
       <span>${i + 1}. ${esc(u.title)}</span>
       <span class="count">${cleared(u) ? 'cleared' : n + '/' + u.challenges.length}</span></button>`;
   }).join('');
+  const here = $('units').querySelector('.here');
+  if (here) $('units').scrollTop = here.offsetTop - $('units').offsetTop - 8;   // phones: current unit visible in the short list
   $('unitTitle').textContent = queue.length ? `Review: ${unit.title}` : unit.title;
   $('steps').innerHTML = unit.challenges.map((c, i) =>
     `<button data-go="${c.id}" class="${passed(c) ? 'done' : ''} ${again.includes(c) ? 'again' : ''} ${c === cur ? 'here' : ''}"
