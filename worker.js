@@ -22,6 +22,7 @@ onmessage = async e => {
     for (const src of [req.code, part.code, part.solution, ...(part.tests || [])])
       if (src) await py.loadPackagesFromImports(src, {messageCallback: () => {}});
     py.globals.set("REQ", JSON.stringify(req));
+    postMessage({started: true});
     postMessage({ok: JSON.parse(py.runPython("engine.answer(REQ)"))});
   } catch (err) {
     postMessage({error: String(err).slice(-500)});

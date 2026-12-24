@@ -56,7 +56,7 @@
   .how h3 { font-size: 1rem; margin: .5rem 0 0; }
 
   #teach { background: var(--sheet); border-left: 4px solid var(--blue); padding: .4rem 1.1rem; margin-bottom: 1.2rem; }
-  p { margin: .7rem 0; white-space: pre-line; }
+  p { margin: .7rem 0; white-space: pre-line; overflow-wrap: anywhere; }
   code, pre, textarea { font-family: var(--mono); font-size: .9rem; }
   code { background: rgba(47, 109, 168, .13); padding: .05em .3em; border-radius: 3px; }
   pre { margin: .7rem 0; padding: .7rem .9rem; overflow-x: auto; background: var(--ink); color: #E8EEF5; border-radius: 6px; }
@@ -66,6 +66,8 @@
   /* The red squiggle: a copy of the code in invisible ink behind a see-through editor, with the bad part underlined. */
   .edwrap { position: relative; background: var(--sheet); border-radius: 6px; }
   .edwrap textarea { position: relative; background: transparent; }
+  main label { display: block; margin: 1.1rem 0 .3rem; }
+  label small { opacity: .75; }
   #mark { position: absolute; inset: 0; margin: 0; padding: .7rem .9rem; border: 1.5px solid transparent; background: none;
           color: transparent; line-height: 1.5; tab-size: 4; white-space: pre; overflow: hidden; pointer-events: none; border-radius: 6px; }
   #mark u { text-decoration: underline wavy var(--fail); text-decoration-skip-ink: none; text-underline-offset: 3px; }
@@ -81,7 +83,7 @@
   header { padding-top: max(.8rem, env(safe-area-inset-top)); padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right)); }
   .layout { padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right)); padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
   @media (max-width: 800px) {
-    .layout { grid-template-columns: 1fr; gap: 1rem; padding: 1rem; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; }
     /* Phones: the unit list is a short scroll box, so the lesson starts on the first screen. */
     nav { max-height: 9.5rem; overflow-y: auto; background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 6px; }
     nav button { padding: .55rem .7rem; }
@@ -104,7 +106,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?1efe9462cf"></script>
+<script src="web.js?e72e654d2d"></script>
 </head>
 <body>
 <header>
@@ -127,13 +129,16 @@
     <label for="ed" id="edLabel"></label>
     <div class="edwrap"><pre id="mark" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="lint"></textarea></div>
     <p id="lint" aria-live="polite"></p>
+    <div class="actions"><button id="runBtn">Run</button></div>
+    <div id="out" aria-live="polite"></div>
+    <label for="ans" id="ansLabel">Your answer</label>
+    <textarea id="ans" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
     <div class="actions">
-      <button id="runBtn">Run</button>
       <button id="submitBtn" class="primary"></button>
       <button id="hintBtn">Hint (-10 points)</button>
       <button id="solutionBtn">Show solution</button>
       <button id="nextBtn" class="primary"></button>
-      <small>Ctrl/⌘ + Enter submits. Esc then Tab leaves the editor.</small>
+      <small id="keys"></small>
     </div>
     <div id="result" aria-live="polite"></div>
   </main>
@@ -231,12 +236,18 @@ function showPart(i) {
   $('prompt').innerHTML = fmt(part.prompt);
   $('shown').hidden = code;
   $('shown').textContent = part.code || '';
-  $('edLabel').textContent = code ? '' : 'Your answer';
-  $('ed').rows = code ? Math.max(8, (part.solution.match(/\n/g) || []).length + 3) : 3;
-  $('ed').value = code ? (S.code[part.id] != null ? S.code[part.id] : part.starter) : '';
-  $('ed').disabled = false;
+  // Every question has the Python editor. In a code question it holds the answer; in a predict it is a place to test ideas.
+  $('edLabel').innerHTML = code ? 'Your code <small>Run tests it for free. Submit gives your answer.</small>'
+    : 'Test editor <small>Try any Python here. It never costs points.</small>';
+  $('ed').rows = code ? Math.max(8, (part.solution.match(/\n/g) || []).length + 3) : 5;
+  $('ed').value = S.code[part.id] != null ? S.code[part.id] : part.starter || '';
+  $('ed').placeholder = code ? '' : 'print(2 + 3)';
+  $('ans').hidden = $('ansLabel').hidden = code;
+  $('ans').value = '';
+  $('ans').disabled = false;
+  $('out').innerHTML = '';
+  $('keys').textContent = (code ? 'Ctrl/⌘ + Enter submits.' : 'Ctrl/⌘ + Enter runs the editor, or checks your answer.') + ' Esc then Tab leaves the editor.';
   clearLint();
-  $('runBtn').hidden = !code;
   $('solutionBtn').textContent = code ? 'Show solution' : 'Show answer';
   $('hintBtn').hidden = !part.hint;
   $('hintBtn').disabled = att(part).hinted;
@@ -246,7 +257,7 @@ function showPart(i) {
   $('result').innerHTML = got(part) || live(part) ? ''
     : '<p>This part scores 0 this round because its answer was shown. Practise it anyway, or restart the challenge.</p>';
   chrome();
-  $('ed').focus();
+  $(code ? 'ed' : 'ans').focus();
   scrollTo(0, 0);
 }
 
@@ -292,14 +303,21 @@ function finish(html) {
 
 async function submit() {
   if ($('submitBtn').disabled) return;
-  if (part.kind === 'code') { S.code[part.id] = $('ed').value; save(); }
+  const mine = part, code = part.kind === 'code';
+  if (!$(code ? 'ed' : 'ans').value.trim()) return $('result').innerHTML = '<p>Type your answer first. No points lost.</p>';
+  if (code) { S.code[part.id] = $('ed').value; save(); $('out').innerHTML = ''; }
+  $('submitBtn').disabled = true;   // one try per click, however fast the clicks come
   $('result').innerHTML = '<p>Running…</p>';
-  const r = await post(part.kind === 'code' ? {code: $('ed').value, submit: true} : {answer: $('ed').value});
+  const r = await post(code ? {code: $('ed').value, submit: true} : {answer: $('ans').value});
+  if (part !== mine) return;   // another part was opened meanwhile: the points are not that part's
+  $('submitBtn').disabled = false;
   if (!r) return;
+  if (r.passed === undefined) return $('result').innerHTML = `<p class="fail">${esc(r.output)}</p><p>That was not your code, so no points lost. Try again.</p>`;
   if (r.passed) {
     $('submitBtn').disabled = true;   // one award per visit
     return finish(`<p class="pass">Correct. ${award()} of ${part.points} points.</p>`);
   }
+  if (r.free) return $('result').innerHTML = '<p>Not marked yet. No points lost.</p>' + fmt(r.note);
   const a = att(part);
   a.tries++;
   save();
@@ -311,10 +329,15 @@ async function submit() {
 }
 
 async function runCode() {
+  const mine = part;
   S.code[part.id] = $('ed').value; save();
-  $('result').innerHTML = '<p>Running…</p>';
-  const r = await post({code: $('ed').value});
-  if (r) $('result').innerHTML = (r.stdin ? pre('Input typed in', r.stdin) : '') + pre('Output', r.output);
+  $('out').innerHTML = '<p>Running…</p>';
+  const r = await post({code: $('ed').value, done: !live(part)});
+  if (part !== mine) return;   // another part was opened meanwhile
+  $('out').innerHTML = !r ? '' : r.note ? fmt(r.note) : (r.stdin ? pre('Input typed in', r.stdin) : '') + pre('Output', r.output) +
+    // Functions do nothing until called, so Run would look broken on the many questions that ask for one.
+    (!r.output && part.tests && part.tests.length ? fmt('Your code ran, but nothing printed. To see what it does, add a line at the end that uses it, such as `print(my_function(3))`. Extra prints do not change your score on this question.') : '') +
+    (/^EOFError/m.test(r.output) && !r.stdin ? fmt('Nobody can type into this editor while it runs, so `input()` has nothing to read. Use a value instead, such as `name = "Ada"`.') : '');
 }
 
 function next() {
@@ -353,10 +376,10 @@ async function lint() {
 }
 const syncMark = () => { $('mark').scrollTop = $('ed').scrollTop; $('mark').scrollLeft = $('ed').scrollLeft; };
 $('ed').addEventListener('input', () => {
-  if (part.kind !== 'code') return;
   $('mark').innerHTML = '';   // the old squiggle no longer lines up with the text
+  S.code[part.id] = $('ed').value;   // kept as you type, so closing the app loses nothing
   clearTimeout(lintTimer);
-  lintTimer = setTimeout(lint, 400);
+  lintTimer = setTimeout(() => { save(); lint(); }, 400);
 });
 $('ed').addEventListener('scroll', syncMark);
 
@@ -373,7 +396,7 @@ $('solutionBtn').onclick = async () => {
     const r = await post({answer: ''});
     if (!r) return;
     att(part).shown = true; save();
-    $('submitBtn').disabled = $('ed').disabled = true;
+    $('submitBtn').disabled = $('ans').disabled = true;
     return finish('<p>This part now scores 0 this round.</p>' + pre('It prints', r.expected));
   }
   att(part).shown = true;
@@ -392,9 +415,9 @@ document.body.addEventListener('click', e => {
   if (p) showPart(+p.dataset.part);
 });
 $('ed').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return submit();
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return part.kind === 'code' ? submit() : runCode();
   if (e.key === 'Escape') return escaped = true;   // lets keyboard users Tab out of the editor
-  const indenting = part.kind === 'code' && (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && !escaped));
+  const indenting = (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && !escaped));
   escaped = false;
   if (!indenting) return;
   e.preventDefault();
@@ -403,6 +426,7 @@ $('ed').addEventListener('keydown', e => {
   document.execCommand('insertText', false, e.key === 'Tab' ? '    ' : '\n' + indent);
 });
 
+$('ans').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(); });
 $('quitBtn').hidden = !!window.pyfiveRun;   // nothing to stop when Python lives in the app
 (window.pyfiveRun ? Promise.resolve() : fetch('/progress').then(r => r.json()).then(file => {
   if (Object.keys(file).length) Object.assign(S, file);   // the file is the Mac's real copy
