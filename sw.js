@@ -1,6 +1,6 @@
 // Keeps PyFive working offline: every file it has loaded once (the app, Python, and each library the
 // first time a question used it) is answered from this cache afterwards.
-const CACHE = "pyfive-e72e654d2d";   // build_web.py stamps each build, so an update replaces the whole cache
+const CACHE = "pyfive-bc8da271c7";   // build_web.py stamps each build, so an update replaces the whole cache
 const CORE = ["./", "index.html", "web.js", "worker.js", "units.json", "files.json", "manifest.webmanifest", "icon.png",
   "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js",
   "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.asm.js",

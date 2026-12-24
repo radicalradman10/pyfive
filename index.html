@@ -7,7 +7,7 @@
 <style>
   :root {
     --paper: #EEF2F6; --sheet: #FFFFFF; --ink: #14213D; --blue: #2F6DA8;
-    --marker: #FFD43B; --pass: #1E7F4F; --fail: #B3261E; --rule: #C9D3DF;
+    --marker: #FFD43B; --pass: #176B41; --quiet: #55637A; --fail: #B3261E; --rule: #C9D3DF;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -25,7 +25,7 @@
            padding: .8rem 1.5rem; border-bottom: 2px solid var(--ink); }
   h1 { font-size: 1.25rem; margin: 0 auto 0 0; letter-spacing: -.01em; }
   h1 span { background: var(--marker); padding: 0 .3em; }
-  h1 .ver { font: 600 .75rem var(--mono); opacity: .6; vertical-align: middle; }
+  h1 .ver { font: 600 .75rem var(--mono); color: var(--quiet); vertical-align: middle; }
   progress { width: 7rem; height: .6rem; accent-color: var(--blue); vertical-align: middle; }
 
   .layout { display: grid; grid-template-columns: 16rem minmax(0, 46rem); gap: 2rem; padding: 1.5rem; }
@@ -35,6 +35,8 @@
   nav button.here { border-left-color: var(--ink); background: var(--sheet); font-weight: 700; }
   nav button.cleared .count { color: var(--pass); font-weight: 700; }
   nav .count { font-variant-numeric: tabular-nums; }
+  nav button:disabled { opacity: 1; color: var(--quiet); }
+  #find { font: inherit; color: inherit; width: 13rem; max-width: 100%; padding: .35rem .6rem; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--sheet); }
 
   h2 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 .8rem; letter-spacing: -.02em; }
   /* The one loud thing: the row of steps, marked off with highlighter as you go. */
@@ -44,7 +46,9 @@
   #steps button.again { border-color: var(--fail); border-style: dashed; }
   #steps button.here { border-color: var(--ink); border-width: 2.5px; }
 
-  #steps button:disabled { opacity: .35; }
+  #steps button:disabled { opacity: 1; color: var(--quiet); background: none; border-style: dotted; }
+  h3#name { font-size: 1.15rem; margin: 0 0 .5rem; }
+  #reach { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0 0 1.2rem; }
   #parts { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; margin-bottom: 1.2rem;
            padding-bottom: .6rem; border-bottom: 1.5px solid var(--rule); }
   #parts button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: .1rem 0; font-weight: 500; }
@@ -55,7 +59,8 @@
   .how { background: var(--sheet); border-left: 4px solid var(--marker); padding: .4rem 1.1rem; margin-top: 1rem; }
   .how h3 { font-size: 1rem; margin: .5rem 0 0; }
 
-  #teach { background: var(--sheet); border-left: 4px solid var(--blue); padding: .4rem 1.1rem; margin-bottom: 1.2rem; }
+  #teach { background: var(--sheet); border-left: 4px solid var(--blue); padding: .5rem 1.1rem; margin-bottom: 1.2rem; }
+  #teach summary { cursor: pointer; font-weight: 600; }
   p { margin: .7rem 0; white-space: pre-line; overflow-wrap: anywhere; }
   code, pre, textarea { font-family: var(--mono); font-size: .9rem; }
   code { background: rgba(47, 109, 168, .13); padding: .05em .3em; border-radius: 3px; }
@@ -66,6 +71,9 @@
   /* The red squiggle: a copy of the code in invisible ink behind a see-through editor, with the bad part underlined. */
   .edwrap { position: relative; background: var(--sheet); border-radius: 6px; }
   .edwrap textarea { position: relative; background: transparent; }
+  .edwrap textarea, .edwrap #mark { padding-left: 3.3rem; }
+  #nums { position: absolute; inset: 1.5px auto 1.5px 1.5px; width: 2.7rem; margin: 0; padding: .7rem .5rem .7rem 0; overflow: hidden;
+          background: var(--paper); color: var(--quiet); line-height: 1.5; text-align: right; pointer-events: none; border-radius: 5px 0 0 5px; }
   main label { display: block; margin: 1.1rem 0 .3rem; }
   label small { opacity: .75; }
   #mark { position: absolute; inset: 0; margin: 0; padding: .7rem .9rem; border: 1.5px solid transparent; background: none;
@@ -93,7 +101,7 @@
     h2 { font-size: 1.45rem; }
     pre { font-size: .82rem; }
     /* Under 16px iOS zooms the page when the editor is tapped. */
-    textarea, #mark { font-size: 16px; }
+    textarea, #mark, #nums, #find { font-size: 16px; }
     #steps button { min-height: 2.6rem; min-width: 2.6rem; }
     #parts button { min-height: 2.4rem; }
     .actions button { min-height: 2.75rem; flex: 1 1 auto; }
@@ -106,7 +114,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?e72e654d2d"></script>
+<script src="web.js?bc8da271c7"></script>
 </head>
 <body>
 <header>
@@ -114,6 +122,7 @@
   <span id="doneCount"></span>
   <span>Level <b id="level"></b> <progress id="xpbar" max="1000" aria-label="Progress to next level"></progress> <span id="xp"></span> points</span>
   <span id="streak"></span>
+  <input id="find" type="search" list="topics" placeholder="Find a topic" aria-label="Find a topic"><datalist id="topics"></datalist>
   <button id="reviewBtn"></button>
   <button id="quitBtn">Quit</button>
 </header>
@@ -122,14 +131,16 @@
   <main>
     <h2 id="unitTitle"></h2>
     <div id="steps"></div>
+    <h3 id="name"></h3>
     <div id="parts"></div>
-    <section id="teach"></section>
+    <div id="reach"><span id="reachText"></span><button id="restartBtn">Restart from the first question</button></div>
+    <details id="teach"><summary>Lesson</summary><div id="lesson"></div></details>
     <div id="prompt"></div>
     <pre id="shown"></pre>
     <label for="ed" id="edLabel"></label>
-    <div class="edwrap"><pre id="mark" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="lint"></textarea></div>
+    <div class="edwrap"><pre id="mark" aria-hidden="true"></pre><textarea id="ed" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="lint"></textarea><pre id="nums" aria-hidden="true"></pre></div>
     <p id="lint" aria-live="polite"></p>
-    <div class="actions"><button id="runBtn">Run</button></div>
+    <div class="actions"><button id="runBtn">Run</button><button id="resetBtn">Reset to starter code</button></div>
     <div id="out" aria-live="polite"></div>
     <label for="ans" id="ansLabel">Your answer</label>
     <textarea id="ans" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
@@ -156,7 +167,7 @@ const save = () => {
 const ALL = [], unitOf = {};
 let UNITS, cur, part, queue = [], escaped = false;
 
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const pre = (label, text) => `<div class="label">${label}</div><pre>${esc(text) || '(nothing)'}</pre>`;
 // Blocks indented 4 spaces become code blocks; `backticks` become inline code.
 const fmt = t => esc(t).split(/\n\n+/).map(b => /^ {4}/.test(b)
@@ -170,18 +181,23 @@ const total = c => c.parts.reduce((n, p) => n + p.points, 0);
 const score = c => c.parts.reduce((n, p) => n + got(p), 0);
 const mark = c => total(c) - 50;
 const passed = c => score(c) >= mark(c);
-const open = c => c === ALL[0] || passed(ALL[ALL.indexOf(c) - 1]);
+const open = c => c === ALL[0] || passed(ALL[ALL.indexOf(c) - 1]) || score(c) > 0;   // started ones stay open if the course order changes
 const weak = c => c.parts.find(p => got(p) < p.points);
 // Attempts are saved per part, so reopening a part cannot wipe a wrong try, a hint or a shown answer.
 const att = p => S.att[p.id] || (S.att[p.id] = {tries: 0, hinted: false, shown: false});
+// Each wrong try and the hint cost 10 points; nothing once the answer is on screen.
+const worth = p => att(p).shown ? 0 : Math.max(0, p.points - 10 * att(p).tries - (att(p).hinted ? 10 : 0));
 const live = p => !got(p) && !att(p).shown;   // can still earn points
 const ahead = () => cur.parts.find((p, i) => i > cur.parts.indexOf(part) && live(p)) || cur.parts.find(live);
+const best = c => c.parts.reduce((n, p) => n + Math.max(got(p), live(p) ? worth(p) : 0), 0);   // the most this round can still give
+const stuck = c => !passed(c) && best(c) < mark(c);
 function restart(parts) {   // a fresh round: points, attempts and typed code go
   parts.forEach(p => { delete S.pts[p.id]; delete S.att[p.id]; delete S.code[p.id]; });
   save();
 }
 const frontier = () => ALL.find(c => !passed(c)) || ALL[ALL.length - 1];
 const review = () => ALL.filter(c => passed(c) && weak(c));   // passed, but points were dropped
+const topic = c => `${UNITS.indexOf(unitOf[c.id]) + 1}. ${unitOf[c.id].title}: ${c.title}`;
 const cleared = u => passed(u.challenges[u.challenges.length - 1]);
 const day = offset => new Date(Date.now() - offset * 864e5).toLocaleDateString('en-CA');
 
@@ -192,8 +208,8 @@ function chrome() {
   $('xpbar').value = xp % 1000;
   $('xp').textContent = xp;
   $('streak').textContent = S.streak ? `${S.streak}-day streak` : '';
-  $('reviewBtn').textContent = `Review mistakes (${again.length})`;
-  $('reviewBtn').disabled = !again.length;
+  $('reviewBtn').textContent = queue.length ? 'Stop reviewing' : `Review mistakes (${again.length})`;
+  $('reviewBtn').disabled = !queue.length && !again.length;
   $('units').innerHTML = UNITS.map((u, i) => {
     const n = u.challenges.filter(passed).length;
     return `<button data-go="${(u.challenges.find(c => !passed(c)) || u.challenges[0]).id}"
@@ -207,8 +223,13 @@ function chrome() {
   $('unitTitle').textContent = queue.length ? `Review: ${unit.title}` : unit.title;
   $('steps').innerHTML = unit.challenges.map((c, i) =>
     `<button data-go="${c.id}" class="${passed(c) ? 'done' : ''} ${again.includes(c) ? 'again' : ''} ${c === cur ? 'here' : ''}"
-      aria-label="${c.boss ? 'Boss' : 'Challenge ' + (i + 1)}${passed(c) ? ', passed' : open(c) ? '' : ', locked'}"
+      title="${esc(c.title)}" aria-label="${c.boss ? 'Boss' : 'Challenge ' + (i + 1)}, ${esc(c.title)}${passed(c) ? ', passed' : open(c) ? '' : ', locked'}"
       ${c === cur ? 'aria-current="step"' : ''} ${open(c) ? '' : 'disabled'}>${c.boss ? 'Boss' : i + 1}</button>`).join('');
+  $('name').textContent = (cur.boss ? 'Boss: ' : `Challenge ${unit.challenges.indexOf(cur) + 1}: `) + cur.title;
+  $('reach').hidden = passed(cur) || best(cur) === total(cur);
+  $('restartBtn').hidden = !stuck(cur);
+  $('reachText').textContent = stuck(cur) ? `The most you can still reach here is ${best(cur)}, and you need ${mark(cur)}. You can keep practising, or restart for a full score.`
+    : `You can still reach ${best(cur)} here. You need ${mark(cur)}.`;
   $('parts').innerHTML = cur.parts.map((p, i) =>
     `<button data-part="${i}" class="${p === part ? 'here' : ''} ${got(p) === p.points ? 'full' : ''}"
       ${p === part ? 'aria-current="true"' : ''}>${p.points > 100 ? 'Hard question' : (cur.boss ? 'Question ' : 'Part ') + (i + 1)}
@@ -231,22 +252,26 @@ function show(id) {
 function showPart(i) {
   part = cur.parts[i];
   const code = part.kind === 'code';
+  // The lesson is open on a challenge's first visit, then folds away so the question comes first.
   $('teach').hidden = !cur.teach;
-  $('teach').innerHTML = fmt(cur.teach);
+  $('teach').open = i === 0 && cur.parts.every(p => live(p) && !att(p).tries);
+  $('lesson').innerHTML = fmt(cur.teach);
   $('prompt').innerHTML = fmt(part.prompt);
   $('shown').hidden = code;
   $('shown').textContent = part.code || '';
   // Every question has the Python editor. In a code question it holds the answer; in a predict it is a place to test ideas.
-  $('edLabel').innerHTML = code ? 'Your code <small>Run tests it for free. Submit gives your answer.</small>'
+  $('edLabel').innerHTML = code ? `Your code <small>${part.starter ? 'The code given may be unfinished or wrong: change anything you need. ' : ''}Run tests it for free. Submit gives your answer.</small>`
     : 'Test editor <small>Try any Python here. It never costs points.</small>';
   $('ed').rows = code ? Math.max(8, (part.solution.match(/\n/g) || []).length + 3) : 5;
   $('ed').value = S.code[part.id] != null ? S.code[part.id] : part.starter || '';
   $('ed').placeholder = code ? '' : 'print(2 + 3)';
+  $('resetBtn').hidden = !part.starter;
+  numbers();
   $('ans').hidden = $('ansLabel').hidden = code;
   $('ans').value = '';
   $('ans').disabled = false;
   $('out').innerHTML = '';
-  $('keys').textContent = (code ? 'Ctrl/⌘ + Enter submits.' : 'Ctrl/⌘ + Enter runs the editor, or checks your answer.') + ' Esc then Tab leaves the editor.';
+  $('keys').textContent = (code ? 'Ctrl/⌘ + Enter submits.' : 'Ctrl/⌘ + Enter runs the editor, or checks your answer.') + ' Tab and Shift+Tab indent. Esc then Tab leaves the editor.';
   clearLint();
   $('solutionBtn').textContent = code ? 'Show solution' : 'Show answer';
   $('hintBtn').hidden = !part.hint;
@@ -272,11 +297,8 @@ async function post(body) {
   }
 }
 
-// Each wrong try and the hint cost 10 points; nothing once the answer is on screen.
-const worth = a => a.shown ? 0 : Math.max(0, part.points - 10 * a.tries - (a.hinted ? 10 : 0));
 function award() {
-  const a = att(part);
-  const now = worth(a);
+  const now = worth(part);
   S.pts[part.id] = Math.max(now, got(part));
   if (S.lastDay !== day(0)) { S.streak = S.lastDay === day(1) ? S.streak + 1 : 1; S.lastDay = day(0); }
   save();
@@ -287,7 +309,7 @@ const how = () => { const t = part.explain; return t ? `<div class="how"><h3>How
 
 function finish(html) {
   let tally = '';
-  const more = !passed(cur) && !!ahead();
+  const more = !passed(cur) && !stuck(cur) && !!ahead();
   if (!more) {
     tally = `<p class="${passed(cur) ? 'pass' : 'fail'}">${score(cur)} of ${total(cur)} points. ` + (passed(cur)
       ? (cur.boss ? 'Boss beaten: the next unit is open.' : 'Passed.')
@@ -318,11 +340,11 @@ async function submit() {
     return finish(`<p class="pass">Correct. ${award()} of ${part.points} points.</p>`);
   }
   if (r.free) return $('result').innerHTML = '<p>Not marked yet. No points lost.</p>' + fmt(r.note);
-  const a = att(part);
-  a.tries++;
+  att(part).tries++;
   save();
-  const left = `<p class="fail">Not yet: -10 points. A correct answer now scores ${worth(a)}.</p>`;
-  if (part.kind === 'predict') return $('result').innerHTML = left + '<p>Read the code again line by line and try once more.</p>';
+  chrome();
+  const left = `<p class="fail">Not yet: -10 points. A correct answer now scores ${worth(part)}.</p>`;
+  if (part.kind === 'predict') return $('result').innerHTML = left + fmt(r.note + ' Read the code again, or test a piece of it in the editor, and try once more.');
   $('result').innerHTML = left + (r.note ? fmt(r.note) : '') +
     (r.test ? pre('This test ran after your code', r.test) : '') + (r.stdin ? pre('Input typed in', r.stdin) : '') +
     (r.output !== undefined ? pre('Your output', r.output) + pre('Expected output', r.expected) : '');
@@ -335,14 +357,15 @@ async function runCode() {
   const r = await post({code: $('ed').value, done: !live(part)});
   if (part !== mine) return;   // another part was opened meanwhile
   $('out').innerHTML = !r ? '' : r.note ? fmt(r.note) : (r.stdin ? pre('Input typed in', r.stdin) : '') + pre('Output', r.output) +
+    (r.how === 'server' && (!r.output || /'base' is not defined/.test(r.output)) ? fmt('A practice web server runs while your code does, and `base` is its address. `base + "/users"` answers with a list, `base + "/boom"` with a 500 error, and any other path with a 404. Add a line that uses your code and prints the result.') :
     // Functions do nothing until called, so Run would look broken on the many questions that ask for one.
-    (!r.output && part.tests && part.tests.length ? fmt('Your code ran, but nothing printed. To see what it does, add a line at the end that uses it, such as `print(my_function(3))`. Extra prints do not change your score on this question.') : '') +
+    !r.output && part.tests && part.tests.length ? fmt('Your code ran, but nothing printed. To see what it does, add a line at the end that uses it, such as `print(my_function(3))`. Extra prints do not change your score on this question.') : '') +
     (/^EOFError/m.test(r.output) && !r.stdin ? fmt('Nobody can type into this editor while it runs, so `input()` has nothing to read. Use a value instead, such as `name = "Ada"`.') : '');
 }
 
 function next() {
   if (!passed(cur)) {
-    const p = ahead();
+    const p = !stuck(cur) && ahead();
     if (!p) restart(cur.parts);
     return showPart(p ? cur.parts.indexOf(p) : 0);
   }
@@ -374,8 +397,33 @@ async function lint() {
   $('lint').textContent = `Line ${e.line}: ${e.msg}`;
   syncMark();
 }
-const syncMark = () => { $('mark').scrollTop = $('ed').scrollTop; $('mark').scrollLeft = $('ed').scrollLeft; };
+const syncMark = () => { $('nums').scrollTop = $('mark').scrollTop = $('ed').scrollTop; $('mark').scrollLeft = $('ed').scrollLeft; };
+function numbers() {
+  const n = $('ed').value.split('\n').length;
+  $('nums').textContent = Array.from({length: n}, (_, i) => i + 1).join('\n') + '\n\n';   // the spare lines match the editor's scroll bar
+  syncMark();
+}
+// Replaces text through the browser's own typing, so Cmd+Z can bring the old text back.
+function retype(from, to, text) {
+  $('ed').focus();
+  $('ed').setSelectionRange(from, to);
+  document.execCommand(text ? 'insertText' : 'delete', false, text);
+}
+// Tab with lines selected, or Shift+Tab: moves whole lines right or left. False when there is nothing to move.
+function shiftLines(out) {
+  const ed = $('ed'), v = ed.value, a = v.lastIndexOf('\n', ed.selectionStart - 1) + 1;
+  let b = ed.selectionEnd;
+  if (b > ed.selectionStart && v[b - 1] === '\n') b--;   // a selection ending at a line's start does not include that line
+  const end = v.indexOf('\n', b) < 0 ? v.length : v.indexOf('\n', b), old = v.slice(a, end), caret = ed.selectionStart === ed.selectionEnd;
+  const text = old.split('\n').map(l => out ? l.replace(/^ {1,4}/, '') : l && '    ' + l).join('\n');
+  if (text === old) return false;
+  const at = Math.max(a, ed.selectionStart + text.length - old.length);
+  retype(a, end, text);
+  ed.setSelectionRange(caret ? at : a, caret ? at : a + text.length);
+  return true;
+}
 $('ed').addEventListener('input', () => {
+  numbers();
   $('mark').innerHTML = '';   // the old squiggle no longer lines up with the text
   S.code[part.id] = $('ed').value;   // kept as you type, so closing the app loses nothing
   clearTimeout(lintTimer);
@@ -386,6 +434,17 @@ $('ed').addEventListener('scroll', syncMark);
 $('submitBtn').onclick = submit;
 $('runBtn').onclick = runCode;
 $('nextBtn').onclick = next;
+$('resetBtn').onclick = () => retype(0, $('ed').value.length, part.starter);
+$('restartBtn').onclick = () => { restart(cur.parts); showPart(0); };
+$('find').onchange = () => {
+  const c = ALL.find(c => topic(c) === $('find').value);
+  $('find').setCustomValidity(!$('find').value ? '' : !c ? 'Pick a topic from the list.' : !open(c) ? 'That one is still locked. Pass the challenges before it first.' : '');
+  if (!$('find').reportValidity() || !c) return;
+  $('find').value = '';
+  queue = [];
+  show(c.id);
+};
+$('find').oninput = () => $('find').setCustomValidity('');
 $('hintBtn').onclick = () => {
   $('hintBtn').disabled = att(part).hinted = true;
   save();
@@ -408,7 +467,7 @@ $('quitBtn').onclick = async () => {
   await fetch('/quit', {method: 'POST'}).catch(() => {});
   document.querySelector('.layout').innerHTML = '<p>PyFive has stopped. Your progress is saved. Open the app again to carry on.</p>';
 };
-$('reviewBtn').onclick = () => { queue = review().map(c => c.id); show(queue[0]); };
+$('reviewBtn').onclick = () => { queue = queue.length ? [] : review().map(c => c.id); show(queue[0] || frontier().id); };
 document.body.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'), p = e.target.closest('[data-part]');
   if (b) { queue = []; show(b.dataset.go); }
@@ -417,9 +476,14 @@ document.body.addEventListener('click', e => {
 $('ed').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) return part.kind === 'code' ? submit() : runCode();
   if (e.key === 'Escape') return escaped = true;   // lets keyboard users Tab out of the editor
-  const indenting = (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && !escaped));
+  const indenting = (e.key === 'Enter' || (e.key === 'Tab' && !escaped));
   escaped = false;
   if (!indenting) return;
+  const many = $('ed').value.slice($('ed').selectionStart, $('ed').selectionEnd).includes('\n');
+  if (e.key === 'Tab' && (e.shiftKey || many)) {   // Shift+Tab with nothing to move goes to the previous button, as usual
+    if (shiftLines(e.shiftKey) || !e.shiftKey) e.preventDefault();
+    return;
+  }
   e.preventDefault();
   const line = $('ed').value.slice(0, $('ed').selectionStart).split('\n').pop();
   const indent = line.match(/^ */)[0] + (line.trimEnd().endsWith(':') ? '    ' : '');
@@ -434,8 +498,9 @@ $('quitBtn').hidden = !!window.pyfiveRun;   // nothing to stop when Python lives
 }).catch(() => {})).then(() => fetch(window.pyfiveRun ? 'units.json' : '/units')).then(r => r.json()).then(units => {
   UNITS = units;
   UNITS.forEach(u => u.challenges.forEach(c => { ALL.push(c); unitOf[c.id] = u; }));
-  queue = review().slice(0, 5).map(c => c.id);   // a short review of dropped points opens each session
-  show(queue[0] || (unitOf[S.at] ? S.at : ALL[0].id));
+  $('topics').innerHTML = ALL.map(c => `<option value="${esc(topic(c))}">`).join('');
+  const at = ALL.find(c => c.id === S.at);
+  show((at && !passed(at) ? at : frontier()).id);   // back to where you left off
 });
 </script>
 </body>

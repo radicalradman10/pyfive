@@ -1,7 +1,7 @@
 // Phone/tablet mode: answers the page's /run requests with the in-app Python worker instead of a server.
 const LIMIT = 20000;   // ms per answer; phones are slower than the Mac's 5 seconds per run
 let worker = null;
-const fresh = () => (worker = new Worker("worker.js?e72e654d2d"));
+const fresh = () => (worker = new Worker("worker.js?bc8da271c7"));
 fresh();
 
 // One request at a time: the editor's syntax checks and Run/Submit share this worker.
