@@ -114,7 +114,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PyFive">
 <meta name="theme-color" content="#EEF2F6">
-<script src="web.js?bc8da271c7"></script>
+<script src="web.js?99ddeda236"></script>
 </head>
 <body>
 <header>
@@ -160,9 +160,11 @@ const KEY = 'python-sprint';   // the old name, kept so saved progress carries o
 // Progress lives in localStorage; on the Mac also in a file app.py writes, which wins at start-up,
 // so rebuilding the app or losing the web view's data keeps it. Phones keep localStorage only.
 const S = Object.assign({streak: 0, lastDay: '', at: '', pts: {}, att: {}, code: {}}, JSON.parse(localStorage.getItem(KEY) || '{}'));
+let saving = Promise.resolve();   // one save after the other, so an older one never lands last
 const save = () => {
-  localStorage.setItem(KEY, JSON.stringify(S));
-  if (!window.pyfiveRun) fetch('/progress', {method: 'POST', body: JSON.stringify(S)}).catch(() => {});
+  const body = JSON.stringify(S);
+  localStorage.setItem(KEY, body);
+  if (!window.pyfiveRun) saving = saving.then(() => fetch('/progress', {method: 'POST', body})).catch(() => {});
 };
 const ALL = [], unitOf = {};
 let UNITS, cur, part, queue = [], escaped = false;
@@ -197,9 +199,10 @@ function restart(parts) {   // a fresh round: points, attempts and typed code go
 }
 const frontier = () => ALL.find(c => !passed(c)) || ALL[ALL.length - 1];
 const review = () => ALL.filter(c => passed(c) && weak(c));   // passed, but points were dropped
+const redo = () => queue.includes(cur.id) ? cur.parts.find(p => got(p) < p.points && worth(p) === p.points) : null;   // in review: a weak part not tried again yet
 const topic = c => `${UNITS.indexOf(unitOf[c.id]) + 1}. ${unitOf[c.id].title}: ${c.title}`;
 const cleared = u => passed(u.challenges[u.challenges.length - 1]);
-const day = offset => new Date(Date.now() - offset * 864e5).toLocaleDateString('en-CA');
+const day = ago => { const d = new Date(); d.setDate(d.getDate() - ago); return d.toLocaleDateString('en-CA'); };   // calendar days: some last 23 hours
 
 function chrome() {
   const unit = unitOf[cur.id], xp = ALL.reduce((n, c) => n + score(c), 0), again = review();
@@ -207,7 +210,7 @@ function chrome() {
   $('level').textContent = Math.floor(xp / 1000) + 1;
   $('xpbar').value = xp % 1000;
   $('xp').textContent = xp;
-  $('streak').textContent = S.streak ? `${S.streak}-day streak` : '';
+  $('streak').textContent = S.lastDay >= day(1) ? `${S.streak}-day streak` : '';
   $('reviewBtn').textContent = queue.length ? 'Stop reviewing' : `Review mistakes (${again.length})`;
   $('reviewBtn').disabled = !queue.length && !again.length;
   $('units').innerHTML = UNITS.map((u, i) => {
@@ -309,7 +312,7 @@ const how = () => { const t = part.explain; return t ? `<div class="how"><h3>How
 
 function finish(html) {
   let tally = '';
-  const more = !passed(cur) && !stuck(cur) && !!ahead();
+  const more = !!redo() || (!passed(cur) && !stuck(cur) && !!ahead());
   if (!more) {
     tally = `<p class="${passed(cur) ? 'pass' : 'fail'}">${score(cur)} of ${total(cur)} points. ` + (passed(cur)
       ? (cur.boss ? 'Boss beaten: the next unit is open.' : 'Passed.')
@@ -323,6 +326,8 @@ function finish(html) {
   $('nextBtn').focus();
 }
 
+const notMarked = r => { $('result').innerHTML = `<p class="fail">${esc(r.output)}</p><p>That was not your code, so no points lost. Try again.</p>`; };
+
 async function submit() {
   if ($('submitBtn').disabled) return;
   const mine = part, code = part.kind === 'code';
@@ -334,16 +339,17 @@ async function submit() {
   if (part !== mine) return;   // another part was opened meanwhile: the points are not that part's
   $('submitBtn').disabled = false;
   if (!r) return;
-  if (r.passed === undefined) return $('result').innerHTML = `<p class="fail">${esc(r.output)}</p><p>That was not your code, so no points lost. Try again.</p>`;
+  if (r.passed === undefined) return notMarked(r);
   if (r.passed) {
     $('submitBtn').disabled = true;   // one award per visit
     return finish(`<p class="pass">Correct. ${award()} of ${part.points} points.</p>`);
   }
   if (r.free) return $('result').innerHTML = '<p>Not marked yet. No points lost.</p>' + fmt(r.note);
+  const costs = worth(part) > got(part);   // not when the part is finished or its answer was shown
   att(part).tries++;
   save();
   chrome();
-  const left = `<p class="fail">Not yet: -10 points. A correct answer now scores ${worth(part)}.</p>`;
+  const left = `<p class="fail">Not yet${costs ? `: -10 points. A correct answer now scores ${worth(part)}` : '. No points lost'}.</p>`;
   if (part.kind === 'predict') return $('result').innerHTML = left + fmt(r.note + ' Read the code again, or test a piece of it in the editor, and try once more.');
   $('result').innerHTML = left + (r.note ? fmt(r.note) : '') +
     (r.test ? pre('This test ran after your code', r.test) : '') + (r.stdin ? pre('Input typed in', r.stdin) : '') +
@@ -364,6 +370,7 @@ async function runCode() {
 }
 
 function next() {
+  if (redo()) return showPart(cur.parts.indexOf(redo()));
   if (!passed(cur)) {
     const p = !stuck(cur) && ahead();
     if (!p) restart(cur.parts);
@@ -452,8 +459,9 @@ $('hintBtn').onclick = () => {
 };
 $('solutionBtn').onclick = async () => {
   if (part.kind === 'predict') {   // the page never holds the answer, so ask the grader for it
-    const r = await post({answer: ''});
-    if (!r) return;
+    const mine = part, r = await post({answer: ''});
+    if (!r || part !== mine) return;
+    if (r.passed === undefined) return notMarked(r);
     att(part).shown = true; save();
     $('submitBtn').disabled = $('ans').disabled = true;
     return finish('<p>This part now scores 0 this round.</p>' + pre('It prints', r.expected));
@@ -501,6 +509,9 @@ $('quitBtn').hidden = !!window.pyfiveRun;   // nothing to stop when Python lives
   $('topics').innerHTML = ALL.map(c => `<option value="${esc(topic(c))}">`).join('');
   const at = ALL.find(c => c.id === S.at);
   show((at && !passed(at) ? at : frontier()).id);   // back to where you left off
+}).catch(e => {
+  console.error(e);
+  document.querySelector('.layout').innerHTML = '<p>The lessons could not be loaded. Check your connection, then <button onclick="location.reload()">Try again</button></p>';
 });
 </script>
 </body>
