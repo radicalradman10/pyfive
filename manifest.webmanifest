@@ -1,7 +1,7 @@
 {
   "name": "PyFive",
   "short_name": "PyFive",
-  "description": "Learn Python by writing it: 53 units, every answer run and checked on your device.",
+  "description": "Learn Python by writing it: every answer run and checked on your device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

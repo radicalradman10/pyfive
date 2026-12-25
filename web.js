@@ -4,7 +4,7 @@ let worker, broken;   // broken: Python did not download, so the next request st
 const fresh = () => {
   if (worker) worker.terminate();
   broken = false;
-  worker = new Worker("worker.js?99ddeda236");
+  worker = new Worker("worker.js?a47b0d5ef3");
   worker.onerror = () => { broken = true; };
   worker.onmessage = e => { broken = !!e.data.down; };
 };
